@@ -81,17 +81,20 @@ const registerUser = async (req, res) => {
   } = req.body;
 
   // Check all required fields
-  if (
-    !name ||
-    !email ||
-    !phone ||
-    !password ||
-    !qualification ||
-    !location
-  ) {
-    res.status(409);
-    throw new Error("Please Enter All Details....");
-  }
+  // Check all required fields
+if (
+  !name ||
+  !email ||
+  !phone ||
+  !password ||
+  !qualification ||
+  !location
+) {
+  console.log("Received body:", req.body);
+
+  res.status(409);
+  throw new Error("Please Enter All Details....");
+}
 
   // Validate phone
   if (phone.length !== 10) {
