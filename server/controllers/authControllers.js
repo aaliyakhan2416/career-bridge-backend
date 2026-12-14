@@ -68,95 +68,100 @@ import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import uploadToCloudinary from "../middleware/cloudinaryMiddleware.js";
 
+
 const registerUser = async (req, res) => {
+  try {
+    console.log("REGISTER API HIT");
+    console.log("BODY FIELDS:", Object.keys(req.body || {}));
+    console.log("FILE RECEIVED:", !!req.file);
 
+    const {
+      name,
+      email,
+      phone,
+      password,
+      qualification,
+      location
+    } = req.body;
 
-  const {
-    name,
-    email,
-    phone,
-    password,
-    qualification,
-    location
-  } = req.body;
+    if (
+      !name ||
+      !email ||
+      !phone ||
+      !password ||
+      !qualification ||
+      !location
+    ) {
+      return res.status(409).json({
+        message: "Please Enter All Details"
+      });
+    }
 
-  // Check all required fields
-  // Check all required fields
-if (
-  !name ||
-  !email ||
-  !phone ||
-  !password ||
-  !qualification ||
-  !location
-) {
-  console.log("Received body:", req.body);
+    if (phone.length !== 10) {
+      return res.status(409).json({
+        message: "Please Enter Valid Number"
+      });
+    }
 
-  res.status(409);
-  throw new Error("Please Enter All Details....");
-}
+    const emailExist = await User.findOne({ email });
+    const phoneExist = await User.findOne({ phone });
 
-  // Validate phone
-  if (phone.length !== 10) {
-    res.status(409);
-    throw new Error("Please Enter Valid Number");
+    if (emailExist || phoneExist) {
+      return res.status(409).json({
+        message: "User Already Registered"
+      });
+    }
+
+    if (!req.file) {
+      return res.status(409).json({
+        message: "Please upload a profile photo"
+      });
+    }
+
+    const salt = bcrypt.genSaltSync(10);
+    const hashedPassword = bcrypt.hashSync(password, salt);
+
+    console.log("STARTING CLOUDINARY UPLOAD");
+
+    const uploadResult = await uploadToCloudinary(req.file.buffer);
+
+    console.log("CLOUDINARY UPLOAD SUCCESS");
+
+    const user = await User.create({
+      name,
+      email,
+      phone,
+      password: hashedPassword,
+      qualification,
+      location,
+      profilePic: uploadResult.secure_url
+    });
+
+    console.log("USER CREATED SUCCESSFULLY");
+
+    return res.status(201).json({
+      _id: user._id,
+      name: user.name,
+      email: user.email,
+      phone: user.phone,
+      qualification: user.qualification,
+      location: user.location,
+      userType: user.userType,
+      isActive: user.isActive,
+      credits: user.credits,
+      userSince: user.createdAt,
+      profilePic: user.profilePic,
+      token: generateToken(user._id)
+    });
+
+  } catch (error) {
+    console.error("REGISTER ERROR:", error.message);
+    console.error(error.stack);
+
+    return res.status(500).json({
+      message: "Registration failed"
+    });
   }
-
-  // Check existing email
-  const emailExist = await User.findOne({ email });
-
-  // Check existing phone
-  const phoneExist = await User.findOne({ phone });
-
-  if (emailExist || phoneExist) {
-    res.status(409);
-    throw new Error("User All Ready Register");
-  }
-
-  // Check profile image
-  if (!req.file) {
-    res.status(409);
-    throw new Error("Please upload a profile photo");
-  }
-
-  // Hash password
-  const salt = bcrypt.genSaltSync(10);
-  const hashedPassword = bcrypt.hashSync(password, salt);
-
-  // Upload image directly from memory to Cloudinary
-  const uploadResult = await uploadToCloudinary(req.file.buffer);
-
-  // Create user
-  const user = await User.create({
-    name,
-    email,
-    phone,
-    password: hashedPassword,
-    qualification,
-    location,
-    profilePic: uploadResult.secure_url
-  });
-
-  if (!user) {
-    res.status(409);
-    throw new Error("User Is Not Created..");
-  }
-
-  // Send response
-  res.status(201).json({
-    _id: user._id,
-    name: user.name,
-    email: user.email,
-    phone: user.phone,
-    qualification: user.qualification,
-    location: user.location,
-    userType: user.userType,
-    isActive: user.isActive,
-    credits: user.credits,
-    userSince: user.createdAt,
-    profilePic: user.profilePic,
-    token: generateToken(user._id)
-  });
 };
 
 
